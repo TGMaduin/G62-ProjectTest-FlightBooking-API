@@ -1,6 +1,8 @@
 package se.lexicon.flightbooking_api.service;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -14,11 +16,15 @@ public class ChatService {
 
     public ChatService(
             ChatClient.Builder chatClientBuilder,
+            ChatMemory chatMemory,
             @Value("classpath:prompts/flight-assistant-system.st")
             Resource systemPrompt
     ) {
         this.chatClient = chatClientBuilder
                 .defaultSystem(systemPrompt)
+                .defaultAdvisors(
+                        MessageChatMemoryAdvisor.builder(chatMemory).build()
+                )
                 .build();
     }
 
@@ -26,6 +32,10 @@ public class ChatService {
 
         String response = chatClient.prompt()
                 .user(request.message())
+                .advisors(advisor -> advisor.param(
+                        ChatMemory.CONVERSATION_ID,
+                        request.sessionId()
+                ))
                 .call()
                 .content();
 
