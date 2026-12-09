@@ -2,15 +2,17 @@ package se.lexicon.flightbooking_api.tools;
 
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 import se.lexicon.flightbooking_api.dto.BookFlightRequestDTO;
-import se.lexicon.flightbooking_api.dto.FlightBookingDTO;
-import se.lexicon.flightbooking_api.exception.FlightBookingException;
-import se.lexicon.flightbooking_api.exception.ResourceNotFoundException;
+import se.lexicon.flightbooking_api.model.ActionType;
+import se.lexicon.flightbooking_api.model.PendingAction;
 import se.lexicon.flightbooking_api.service.FlightBookingService;
+import se.lexicon.flightbooking_api.service.PendingActionService;
 
+import java.time.Instant;
 import java.util.stream.Collectors;
 
 @Component
@@ -18,15 +20,15 @@ import java.util.stream.Collectors;
 public class BookingTools {
 
     private final FlightBookingService flightBookingService;
+    private final PendingActionService pendingActionService;
     private final Validator validator;
 
     @Tool(description = """
-            Book an available flight for a passenger.
-            Only use this tool after the user has explicitly
-            confirmed the booking details.
+            Prepare a flight booking for user confirmation.
+            This tool does not execute the booking.
             Requires the flight ID, passenger name and passenger email.
             """)
-    public BookingResult bookFlight(
+    public PreparationResult prepareBooking(
 
             @ToolParam(description = "Unique database ID of the flight")
             Long flightId,
@@ -34,16 +36,17 @@ public class BookingTools {
             @ToolParam(description = "Full name of the passenger")
             String passengerName,
 
-            @ToolParam(description = "Email address of the passenger")
-            String passengerEmail
+            @ToolParam(description = "Passenger email address")
+            String passengerEmail,
+
+            ToolContext toolContext
 
     ) {
 
         if (flightId == null || flightId <= 0) {
-            return new BookingResult(
+            return new PreparationResult(
                     false,
-                    "A valid flight ID is required.",
-                    null
+                    "A valid flight ID is required."
             );
         }
 
@@ -59,50 +62,72 @@ public class BookingTools {
                     .map(violation -> violation.getMessage())
                     .collect(Collectors.joining("; "));
 
-            return new BookingResult(false, errors, null);
+            return new PreparationResult(false, errors);
         }
 
-        try {
-            FlightBookingDTO booking =
-                    flightBookingService.bookFlight(flightId, request);
+        var selectedFlight = flightBookingService.findAvailableFlights()
+                .stream()
+                .filter(flight -> flight.id().equals(flightId))
+                .findFirst();
 
-            return new BookingResult(
-                    true,
-                    "Flight successfully booked.",
-                    booking
+        if (selectedFlight.isEmpty()) {
+            return new PreparationResult(
+                    false,
+                    "The selected flight is not available."
             );
-
-        } catch (FlightBookingException | ResourceNotFoundException e) {
-            return new BookingResult(false, e.getMessage(), null);
         }
+
+        var flight = selectedFlight.get();
+
+        PendingAction action = new PendingAction(
+                ActionType.BOOK_FLIGHT,
+                flight.id(),
+                flight.flightNumber(),
+                flight.destination(),
+                flight.departureTime(),
+                flight.price(),
+                passengerName,
+                passengerEmail,
+                Instant.now()
+        );
+
+        pendingActionService.save(
+                getSessionId(toolContext),
+                action
+        );
+
+        return new PreparationResult(
+                true,
+                "Booking prepared. User confirmation is required."
+        );
     }
 
     @Tool(description = """
-            Cancel an existing flight booking.
-            Only use this tool after the user has explicitly
-            confirmed the cancellation.
-            Requires the flight ID and the passenger email
-            associated with the booking.
+            Prepare a booking cancellation for user confirmation.
+            This tool does not cancel the booking.
+            Requires the flight ID and passenger email.
             """)
-    public CancellationResult cancelBooking(
+    public PreparationResult prepareCancellation(
 
             @ToolParam(description = "Unique database ID of the booked flight")
             Long flightId,
 
             @ToolParam(description = "Passenger email associated with the booking")
-            String passengerEmail
+            String passengerEmail,
+
+            ToolContext toolContext
 
     ) {
 
         if (flightId == null || flightId <= 0) {
-            return new CancellationResult(
+            return new PreparationResult(
                     false,
                     "A valid flight ID is required."
             );
         }
 
         if (passengerEmail == null || passengerEmail.isBlank()) {
-            return new CancellationResult(
+            return new PreparationResult(
                     false,
                     "Passenger email is required."
             );
@@ -119,32 +144,59 @@ public class BookingTools {
                     .map(violation -> violation.getMessage())
                     .collect(Collectors.joining("; "));
 
-            return new CancellationResult(false, errors);
+            return new PreparationResult(false, errors);
         }
 
-        try {
-            flightBookingService.cancelFlight(
-                    flightId,
-                    passengerEmail
-            );
+        var selectedBooking =
+                flightBookingService.findBookingsByEmail(passengerEmail)
+                        .stream()
+                        .filter(booking -> booking.id().equals(flightId))
+                        .findFirst();
 
-            return new CancellationResult(
-                    true,
-                    "Booking successfully cancelled."
+        if (selectedBooking.isEmpty()) {
+            return new PreparationResult(
+                    false,
+                    "No matching booking was found."
             );
-
-        } catch (FlightBookingException | ResourceNotFoundException e) {
-            return new CancellationResult(false, e.getMessage());
         }
+
+        var booking = selectedBooking.get();
+
+        PendingAction action = new PendingAction(
+                ActionType.CANCEL_BOOKING,
+                booking.id(),
+                booking.flightNumber(),
+                booking.destination(),
+                booking.departureTime(),
+                booking.price(),
+                booking.passengerName(),
+                passengerEmail,
+                Instant.now()
+        );
+
+        pendingActionService.save(
+                getSessionId(toolContext),
+                action
+        );
+
+        return new PreparationResult(
+                true,
+                "Cancellation prepared. User confirmation is required."
+        );
     }
 
-    public record BookingResult(
-            boolean success,
-            String message,
-            FlightBookingDTO booking
-    ) {}
+    private String getSessionId(ToolContext toolContext) {
 
-    public record CancellationResult(
+        Object sessionId = toolContext.getContext().get("sessionId");
+
+        if (!(sessionId instanceof String id) || id.isBlank()) {
+            throw new IllegalStateException("Session ID is missing.");
+        }
+
+        return id;
+    }
+
+    public record PreparationResult(
             boolean success,
             String message
     ) {}
