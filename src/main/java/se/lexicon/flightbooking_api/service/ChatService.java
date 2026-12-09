@@ -8,6 +8,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import se.lexicon.flightbooking_api.dto.ChatRequestDTO;
 import se.lexicon.flightbooking_api.dto.ChatResponseDTO;
+import se.lexicon.flightbooking_api.tools.BookingTools;
 import se.lexicon.flightbooking_api.tools.FlightTools;
 
 @Service
@@ -19,6 +20,7 @@ public class ChatService {
             ChatClient.Builder chatClientBuilder,
             ChatMemory chatMemory,
             FlightTools flightTools,
+            BookingTools bookingTools,
             @Value("classpath:prompts/flight-assistant-system.st")
             Resource systemPrompt
     ) {
@@ -27,7 +29,7 @@ public class ChatService {
                 .defaultAdvisors(
                         MessageChatMemoryAdvisor.builder(chatMemory).build()
                 )
-                .defaultTools(flightTools)
+                .defaultTools(flightTools, bookingTools)
                 .build();
     }
 
