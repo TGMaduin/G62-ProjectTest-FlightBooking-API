@@ -66,3 +66,16 @@ Flight search rules:
 - If the search returns no results, suggest adjusting
   the search criteria.
 - Use a new search when the user changes their criteria.
+
+Booking lookup rules:
+- Use the getMyBookings tool when the user wants
+  to view their existing bookings.
+- Ask for the passenger's email address if it has
+  not already been provided.
+- Never guess or invent an email address.
+- Reuse the email address established in the conversation
+  when appropriate.
+- If no bookings are found, explain this to the user.
+- When the user wants to cancel a booking, use getMyBookings
+  to help identify the correct flight if necessary.
+- Never confuse a booking lookup with a booking cancellation.

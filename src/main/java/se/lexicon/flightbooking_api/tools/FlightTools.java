@@ -5,6 +5,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 import se.lexicon.flightbooking_api.dto.AvailableFlightDTO;
+import se.lexicon.flightbooking_api.dto.FlightBookingDTO;
 import se.lexicon.flightbooking_api.service.FlightBookingService;
 
 import java.time.LocalDate;
@@ -71,5 +72,22 @@ public class FlightTools {
                                 .equals(date)
                 )
                 .toList();
+    }
+
+    @Tool(description = """
+            Retrieve existing flight bookings associated with
+            the passenger's email address.
+            Use this tool when the user wants to view their bookings
+            or identify an existing booking before cancellation.
+            """)
+    public List<FlightBookingDTO> getMyBookings(
+
+            @ToolParam(
+                    description = "Passenger email address associated with the bookings"
+            )
+            String email
+
+    ) {
+        return flightBookingService.findBookingsByEmail(email.trim());
     }
 }
