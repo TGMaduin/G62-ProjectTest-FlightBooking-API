@@ -17,6 +17,8 @@ spring:
         format_sql: false
         jdbc:
           time_zone: UTC
+        type:
+          java_time_use_direct_jdbc: true
 
   ai:
     openai:
