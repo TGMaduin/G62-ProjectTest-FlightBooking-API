@@ -4,11 +4,16 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password:
+
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
       ddl-auto: create-drop
     show-sql: false
+
+  ai:
+    openai:
+      api-key: test-key
 
 springdoc:
   api-docs:

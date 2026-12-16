@@ -1,18 +1,23 @@
 spring:
   application:
     name: FlightBooking_API
+
   datasource:
-    url: jdbc:mysql://localhost:3306/flight_booking_db?createDatabaseIfNotExist=true&useSSL=true&serverTimezone=UTC
+    url: jdbc:mysql://localhost:3306/flight_reservation_db?createDatabaseIfNotExist=true&useSSL=true&serverTimezone=UTC
     username: root
     password: root
+
   jpa:
     database-platform: org.hibernate.dialect.MySQLDialect
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: false
+        jdbc:
+          time_zone: UTC
+
   ai:
     openai:
       api-key: ${OPENAI_API_KEY}
@@ -34,6 +39,7 @@ app:
       - GET
       - POST
       - PUT
+      - PATCH
       - DELETE
       - OPTIONS
     allowed-headers:
