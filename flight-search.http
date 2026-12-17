@@ -1,0 +1,81 @@
+@baseUrl = http://localhost:8080/api
+@dateFrom = 2026-12-19
+@dateTo = 2026-12-25
+
+### 1. Get all airports
+GET {{baseUrl}}/airports
+
+### 2. Search airports by city
+GET {{baseUrl}}/airports?query=London
+
+### 3. Search airports by country
+GET {{baseUrl}}/airports?query=Sweden
+
+### 4. Get airlines
+GET {{baseUrl}}/airlines
+
+### 5. Get aircraft types
+GET {{baseUrl}}/flights/aircraft-types
+
+### 6. Search Copenhagen to London
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}
+
+### 7. Search Sweden to Germany
+GET {{baseUrl}}/flights/search?departure=Sweden&destination=Germany&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}
+
+### 8. Search for three passengers
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&passengerCount=3
+
+### 9. Maximum total budget
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&passengerCount=3&maxTotalPrice=300
+
+### 10. Business class
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&cabinClass=BUSINESS
+
+### 11. Exclude airlines
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&excludedAirlines=FR,U2
+
+### 12. Filter by airline
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&airlines=SK,BA
+
+### 13. Afternoon departures
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&departureTimeFrom=12:00&departureTimeTo=18:00
+
+### 14. Maximum flight duration
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&maxDurationMinutes=120
+
+### 15. Most expensive first
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&sortBy=PRICE_DESC
+
+### 16. Pagination - first page
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&page=0&size=5
+
+### 17. Pagination - second page
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&page=1&size=5
+
+### 18. Explore destinations from Copenhagen
+GET {{baseUrl}}/flights/search?departure=CPH&exploreDestinations=true&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&maxPricePerPassenger=100
+
+### 19. Missing destination - expected 400
+GET {{baseUrl}}/flights/search?departure=CPH
+
+### 20. Invalid exploration - expected 400
+GET {{baseUrl}}/flights/search?departure=Sweden&exploreDestinations=true
+
+### 21. Invalid passenger count - expected 400
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&passengerCount=0
+
+### 22. Invalid date range - expected 400
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom=2026-12-25&departureDateTo=2026-12-19
+
+### 23. Include insufficient capacity
+GET {{baseUrl}}/flights/search?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&passengerCount=50&includeSoldOut=true
+
+### 24. Calendar prices
+GET {{baseUrl}}/flights/calendar?departure=CPH&destination=London&departureDateFrom={{dateFrom}}&departureDateTo={{dateTo}}&passengerCount=3
+
+### 25. Flight details - replace ID with actual search result
+GET {{baseUrl}}/flights/50365?passengerCount=3
+
+### 26. Unknown flight - expected 404
+GET {{baseUrl}}/flights/999999999
