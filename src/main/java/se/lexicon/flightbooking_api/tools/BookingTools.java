@@ -6,198 +6,132 @@ import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
-import se.lexicon.flightbooking_api.dto.BookFlightRequestDTO;
-import se.lexicon.flightbooking_api.model.ActionType;
+import org.springframework.web.server.ResponseStatusException;
+import se.lexicon.flightbooking_api.dto.PendingActionDTO;
+import se.lexicon.flightbooking_api.dto.booking.BookingRequestDTO;
+import se.lexicon.flightbooking_api.enums.BookingStatus;
+import se.lexicon.flightbooking_api.model.ChatTurnData;
 import se.lexicon.flightbooking_api.model.PendingAction;
-import se.lexicon.flightbooking_api.service.FlightBookingService;
-import se.lexicon.flightbooking_api.service.PendingActionService;
+import se.lexicon.flightbooking_api.model.ToolResult;
+import se.lexicon.flightbooking_api.service.BookingService;
+import se.lexicon.flightbooking_api.service.FlightService;
 
-import java.time.Instant;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class BookingTools {
 
-    private final FlightBookingService flightBookingService;
-    private final PendingActionService pendingActionService;
+    private final FlightService flightService;
+    private final BookingService bookingService;
     private final Validator validator;
 
     @Tool(description = """
-            Prepare a flight booking for user confirmation.
-            This tool does not execute the booking.
-            Requires the flight ID, passenger name and passenger email.
+            Prepare exactly one booking without changing the database.
+            Requires the actual selected flight ID AND flight cabin ID,
+            passenger count, contact name and email confirmed or provided by the user.
+            Reads the current price from the database, not the model.
+            The user must review this snapshot and use the confirmation button.
             """)
-    public PreparationResult prepareBooking(
-
-            @ToolParam(description = "Unique database ID of the flight")
+    public ToolResult<PendingActionDTO> prepareBooking(
+            @ToolParam(description = "Unique flight database ID")
             Long flightId,
-
-            @ToolParam(description = "Full name of the passenger")
-            String passengerName,
-
-            @ToolParam(description = "Passenger email address")
-            String passengerEmail,
-
+            @ToolParam(description = "Unique flight cabin database ID")
+            Long flightCabinId,
+            @ToolParam(description = "Number of passengers, from 1 to 50")
+            Integer passengerCount,
+            @ToolParam(description = "Contact person's full name as supplied by the user")
+            String contactName,
+            @ToolParam(description = "Contact person's email as supplied by the user")
+            String contactEmail,
             ToolContext toolContext
-
     ) {
+        ChatTurnData turn = ChatTurnData.from(toolContext);
 
-        if (flightId == null || flightId <= 0) {
-            return new PreparationResult(
-                    false,
-                    "A valid flight ID is required."
+        if (flightId == null || flightId <= 0 ||
+                flightCabinId == null || flightCabinId <= 0 ||
+                passengerCount == null || passengerCount < 1 || passengerCount > 50) {
+            return ToolResult.error("Valid flight, cabin and passenger count are required.");
+        }
+
+        try {
+            var flight = flightService.findById(flightId, passengerCount);
+            var cabin = flight.cabins().stream()
+                    .filter(item -> item.flightCabinId().equals(flightCabinId))
+                    .findFirst();
+
+            if (cabin.isEmpty()) {
+                return ToolResult.error("The cabin does not belong to this flight.");
+            }
+
+            if (!cabin.get().bookable()) {
+                return ToolResult.error("The selected flight or cabin is not bookable for this group.");
+            }
+
+            var request = new BookingRequestDTO(
+                    flightCabinId, passengerCount,
+                    contactName == null ? null : contactName.strip(),
+                    contactEmail == null ? null : contactEmail.strip().toLowerCase(Locale.ROOT),
+                    cabin.get().pricePerPassenger()
             );
+
+            var violations = validator.validate(request);
+            if (!violations.isEmpty()) {
+                return ToolResult.error(violations.stream()
+                        .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                        .sorted()
+                        .collect(Collectors.joining("; ")));
+            }
+
+            PendingAction action = PendingAction.forBooking(request, flight, cabin.get());
+            return prepare(turn, action);
+        } catch (ResponseStatusException e) {
+            return ToolResult.error(e.getReason());
         }
-
-        BookFlightRequestDTO request = new BookFlightRequestDTO(
-                passengerName,
-                passengerEmail
-        );
-
-        var violations = validator.validate(request);
-
-        if (!violations.isEmpty()) {
-            String errors = violations.stream()
-                    .map(violation -> violation.getMessage())
-                    .collect(Collectors.joining("; "));
-
-            return new PreparationResult(false, errors);
-        }
-
-        var selectedFlight = flightBookingService.findAvailableFlights()
-                .stream()
-                .filter(flight -> flight.id().equals(flightId))
-                .findFirst();
-
-        if (selectedFlight.isEmpty()) {
-            return new PreparationResult(
-                    false,
-                    "The selected flight is not available."
-            );
-        }
-
-        var flight = selectedFlight.get();
-
-        PendingAction action = new PendingAction(
-                ActionType.BOOK_FLIGHT,
-                flight.id(),
-                flight.flightNumber(),
-                flight.destination(),
-                flight.departureTime(),
-                flight.price(),
-                passengerName,
-                passengerEmail,
-                Instant.now()
-        );
-
-        pendingActionService.save(
-                getSessionId(toolContext),
-                action
-        );
-
-        return new PreparationResult(
-                true,
-                "Booking prepared. User confirmation is required."
-        );
     }
 
     @Tool(description = """
-            Prepare a booking cancellation for user confirmation.
-            This tool does not cancel the booking.
-            Requires the flight ID and passenger email.
+            Prepare cancellation of one specific existing booking without changing the database.
+            Requires the real six-character booking reference and contact email.
+            Do not use a flight ID in place of a booking reference.
+            The user must review the cancellation and confirm it separately.
             """)
-    public PreparationResult prepareCancellation(
-
-            @ToolParam(description = "Unique database ID of the booked flight")
-            Long flightId,
-
-            @ToolParam(description = "Passenger email associated with the booking")
-            String passengerEmail,
-
+    public ToolResult<PendingActionDTO> prepareCancellation(
+            @ToolParam(description = "Actual six-character booking reference")
+            String bookingReference,
+            @ToolParam(description = "Contact email associated with the booking")
+            String contactEmail,
             ToolContext toolContext
-
     ) {
+        ChatTurnData turn = ChatTurnData.from(toolContext);
 
-        if (flightId == null || flightId <= 0) {
-            return new PreparationResult(
-                    false,
-                    "A valid flight ID is required."
-            );
+        try {
+            var booking = bookingService.findByReference(bookingReference, contactEmail);
+
+            if (booking.status() != BookingStatus.CONFIRMED || !booking.cancellable()) {
+                return ToolResult.error("This booking can no longer be cancelled.");
+            }
+
+            return prepare(turn, PendingAction.forCancellation(booking));
+
+        } catch (ResponseStatusException e) {
+            return ToolResult.error(e.getReason());
         }
-
-        if (passengerEmail == null || passengerEmail.isBlank()) {
-            return new PreparationResult(
-                    false,
-                    "Passenger email is required."
-            );
-        }
-
-        var violations = validator.validateValue(
-                BookFlightRequestDTO.class,
-                "passengerEmail",
-                passengerEmail
-        );
-
-        if (!violations.isEmpty()) {
-            String errors = violations.stream()
-                    .map(violation -> violation.getMessage())
-                    .collect(Collectors.joining("; "));
-
-            return new PreparationResult(false, errors);
-        }
-
-        var selectedBooking =
-                flightBookingService.findBookingsByEmail(passengerEmail)
-                        .stream()
-                        .filter(booking -> booking.id().equals(flightId))
-                        .findFirst();
-
-        if (selectedBooking.isEmpty()) {
-            return new PreparationResult(
-                    false,
-                    "No matching booking was found."
-            );
-        }
-
-        var booking = selectedBooking.get();
-
-        PendingAction action = new PendingAction(
-                ActionType.CANCEL_BOOKING,
-                booking.id(),
-                booking.flightNumber(),
-                booking.destination(),
-                booking.departureTime(),
-                booking.price(),
-                booking.passengerName(),
-                passengerEmail,
-                Instant.now()
-        );
-
-        pendingActionService.save(
-                getSessionId(toolContext),
-                action
-        );
-
-        return new PreparationResult(
-                true,
-                "Cancellation prepared. User confirmation is required."
-        );
     }
 
-    private String getSessionId(ToolContext toolContext) {
+    private ToolResult<PendingActionDTO> prepare(ChatTurnData turn, PendingAction action) {
 
-        Object sessionId = toolContext.getContext().get("sessionId");
-
-        if (!(sessionId instanceof String id) || id.isBlank()) {
-            throw new IllegalStateException("Session ID is missing.");
+        if (!turn.prepare(action)) {
+            return ToolResult.error(
+                    "Multiple pending actions are not supported. "
+                            + "Ask which single action the user wants."
+            );
         }
 
-        return id;
+        return ToolResult.ok(
+                "Prepared only. Explicit user confirmation is still required.",
+                PendingActionDTO.from(action)
+        );
     }
-
-    public record PreparationResult(
-            boolean success,
-            String message
-    ) {}
 }

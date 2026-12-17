@@ -3,7 +3,6 @@ package se.lexicon.flightbooking_api.service;
 import org.springframework.stereotype.Service;
 import se.lexicon.flightbooking_api.model.PendingAction;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -13,30 +12,22 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class PendingActionService {
 
-    private static final Duration EXPIRATION_TIME =
-            Duration.ofMinutes(5);
-
     private final Map<String, PendingAction> pendingActions =
             new ConcurrentHashMap<>();
 
     public void save(String sessionId, PendingAction action) {
         removeExpiredActions();
-        pendingActions.put(sessionId, action);
+        if (!isExpired(action)) {
+            pendingActions.put(sessionId, action);
+        }
     }
 
     public Optional<PendingAction> get(String sessionId) {
         removeExpiredActions();
-
-        return Optional.ofNullable(
-                pendingActions.get(sessionId)
-        );
+        return Optional.ofNullable(pendingActions.get(sessionId));
     }
 
-    public Optional<PendingAction> consume(
-            String sessionId,
-            UUID actionId
-    ) {
-
+    public Optional<PendingAction> consume(String sessionId, UUID actionId) {
         PendingAction action = pendingActions.get(sessionId);
 
         if (action == null || !action.actionId().equals(actionId)) {
@@ -48,11 +39,9 @@ public class PendingActionService {
             return Optional.empty();
         }
 
-        if (!pendingActions.remove(sessionId, action)) {
-            return Optional.empty();
-        }
-
-        return Optional.of(action);
+        return pendingActions.remove(sessionId, action)
+                ? Optional.of(action)
+                : Optional.empty();
     }
 
     public void clear(String sessionId) {
@@ -64,14 +53,10 @@ public class PendingActionService {
     }
 
     private boolean isExpired(PendingAction action) {
-        return !Instant.now().isBefore(
-                action.createdAt().plus(EXPIRATION_TIME)
-        );
+        return !Instant.now().isBefore(action.expiresAt());
     }
 
     private void removeExpiredActions() {
-        pendingActions.entrySet().removeIf(
-                entry -> isExpired(entry.getValue())
-        );
+        pendingActions.entrySet().removeIf(entry -> isExpired(entry.getValue()));
     }
 }

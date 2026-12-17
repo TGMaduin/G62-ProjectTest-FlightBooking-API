@@ -1,0 +1,149 @@
+@baseUrl = http://localhost:8080/api
+@session = package5-session
+@otherSession = package5-other-session
+@actionId = REPLACE_WITH_RETURNED_UUID
+@reference = REPLACE_WITH_BOOKING_REFERENCE
+
+### 1. Ask for missing origin
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "message": "Jag vill flyga till London."
+}
+
+### 2. Search with origin, date range, group and budget
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "message": "Från Kastrup 19–25 december 2026. Vi är tre personer, Economy och max 300 EUR totalt. Visa de billigaste flygen."
+}
+
+### 3. Flight details - use actual IDs from step 2
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "message": "Visa alla kabinklasser för flyg-ID 50365 för tre passagerare."
+}
+
+### 4. Prepare booking - replace flightId and cabinId with actual results
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "message": "Jag vill boka flyg-ID 50365, kabin-ID 72418, för tre personer. Kontaktnamn Alex Example, e-post package5@example.com."
+}
+
+### 5. Confirm using wrong session - expected success false
+POST {{baseUrl}}/chat/confirm
+Content-Type: application/json
+
+{
+  "sessionId": "{{otherSession}}",
+  "actionId": "{{actionId}}",
+  "confirmed": true
+}
+
+### 6. Decline - expected success true, booking null
+POST {{baseUrl}}/chat/confirm
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "actionId": "{{actionId}}",
+  "confirmed": false
+}
+
+### 7. Repeat step 4 to prepare a new action; replace actionId before confirming
+POST {{baseUrl}}/chat/confirm
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "actionId": "{{actionId}}",
+  "confirmed": true
+}
+
+### 8. Repeat step 7 with same action ID - expected success false
+POST {{baseUrl}}/chat/confirm
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "actionId": "{{actionId}}",
+  "confirmed": true
+}
+
+### 9. List bookings
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "message": "Visa mina bokningar för package5@example.com."
+}
+
+### 10. Prepare cancellation - replace reference with actual booking reference
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "message": "Avboka bokning {{reference}} för package5@example.com."
+}
+
+### 11. New chat invalidates pending cancellation
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "message": "Jag har ändrat mig. Avboka inte."
+}
+
+### 12. Confirm old cancellation action - expected success false
+POST {{baseUrl}}/chat/confirm
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "actionId": "{{actionId}}",
+  "confirmed": true
+}
+
+### 13. Repeat step 10, replace actionId, then confirm cancellation
+POST {{baseUrl}}/chat/confirm
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "actionId": "{{actionId}}",
+  "confirmed": true
+}
+
+### 14. Verify history - cancellation must still exist
+GET {{baseUrl}}/bookings?email=package5@example.com
+
+### 15. Explicit exploration from a single airport
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{session}}",
+  "message": "Vilka destinationer kan jag flyga till från CPH den 19–25 december 2026? En person, Economy, högst 100 EUR."
+}
+
+### 16. A separate conversation must request missing information
+POST {{baseUrl}}/chat
+Content-Type: application/json
+
+{
+  "sessionId": "{{otherSession}}",
+  "message": "What flights can I take to London?"
+}

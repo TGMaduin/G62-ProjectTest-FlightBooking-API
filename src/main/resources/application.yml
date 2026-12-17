@@ -23,6 +23,8 @@ spring:
   ai:
     openai:
       api-key: ${OPENAI_API_KEY}
+      chat:
+        model: gpt-5.4-mini
 
 springdoc:
   api-docs:

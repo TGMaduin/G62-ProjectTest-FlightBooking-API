@@ -1,44 +1,50 @@
 package se.lexicon.flightbooking_api.model;
 
+import se.lexicon.flightbooking_api.dto.booking.BookingDTO;
+import se.lexicon.flightbooking_api.dto.booking.BookingRequestDTO;
+import se.lexicon.flightbooking_api.dto.flight.CabinDTO;
+import se.lexicon.flightbooking_api.dto.flight.FlightDetailsDTO;
+
+import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * An immutable snapshot of the action shown to the user.
+ * Only ConfirmationService may execute it.
+ */
 public record PendingAction(
         UUID actionId,
         ActionType type,
-        Long flightId,
-        String flightNumber,
-        String destination,
-        LocalDateTime departureTime,
-        Double price,
-        String passengerName,
-        String passengerEmail,
+        BookingRequestDTO bookingRequest,
+        FlightDetailsDTO flightDetails,
+        CabinDTO cabin,
+        BookingDTO cancellation,
         Instant createdAt
 ) {
+    private static final Duration LIFETIME = Duration.ofMinutes(5);
 
-    public PendingAction(
-            ActionType type,
-            Long flightId,
-            String flightNumber,
-            String destination,
-            LocalDateTime departureTime,
-            Double price,
-            String passengerName,
-            String passengerEmail,
-            Instant createdAt
+    public static PendingAction forBooking(
+            BookingRequestDTO request,
+            FlightDetailsDTO flight,
+            CabinDTO cabin
     ) {
-        this(
+        return new PendingAction(
                 UUID.randomUUID(),
-                type,
-                flightId,
-                flightNumber,
-                destination,
-                departureTime,
-                price,
-                passengerName,
-                passengerEmail,
-                createdAt
+                ActionType.BOOK_FLIGHT,
+                request, flight, cabin, null, Instant.now()
         );
+    }
+
+    public static PendingAction forCancellation(BookingDTO booking) {
+        return new PendingAction(
+                UUID.randomUUID(),
+                ActionType.CANCEL_BOOKING,
+                null, null, null, booking, Instant.now()
+        );
+    }
+
+    public Instant expiresAt() {
+        return createdAt.plus(LIFETIME);
     }
 }
