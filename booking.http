@@ -1,0 +1,99 @@
+@baseUrl = http://localhost:8080/api
+@flightId = 50365
+@flightCabinId = 72418
+@price = 45.21
+@email = package4@example.com
+@reference = EA7GZN
+
+### 1. Check available seats before booking
+GET {{baseUrl}}/flights/{{flightId}}?passengerCount=3
+
+### 2. Create booking - expected 201
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+
+{
+  "flightCabinId": {{flightCabinId}},
+  "passengerCount": 3,
+  "contactName": "Alex Example",
+  "contactEmail": "{{email}}",
+  "expectedPricePerPassenger": {{price}}
+}
+
+### 3. Check available seats after booking
+GET {{baseUrl}}/flights/{{flightId}}?passengerCount=3
+
+### 4. Get all bookings by email
+GET {{baseUrl}}/bookings?email={{email}}
+
+### 5. Get confirmed bookings
+GET {{baseUrl}}/bookings?email={{email}}&status=CONFIRMED
+
+### 6. Get a specific booking (replace REPLACE with generated reference)
+GET {{baseUrl}}/bookings/{{reference}}?email={{email}}
+
+### 7. Incorrect price - expected 409
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+
+{
+  "flightCabinId": {{flightCabinId}},
+  "passengerCount": 1,
+  "contactName": "Alex Example",
+  "contactEmail": "{{email}}",
+  "expectedPricePerPassenger": 0.01
+}
+
+### 8. Invalid passenger count - expected 400
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+
+{
+  "flightCabinId": {{flightCabinId}},
+  "passengerCount": 0,
+  "contactName": "Alex Example",
+  "contactEmail": "{{email}}",
+  "expectedPricePerPassenger": {{price}}
+}
+
+### 9. Unknown cabin - expected 404
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+
+{
+  "flightCabinId": 999999999,
+  "passengerCount": 1,
+  "contactName": "Alex Example",
+  "contactEmail": "{{email}}",
+  "expectedPricePerPassenger": {{price}}
+}
+
+### 10. Incorrect cancellation email - expected 404
+PATCH {{baseUrl}}/bookings/{{reference}}/cancel
+Content-Type: application/json
+
+{
+  "email": "incorrect@example.com"
+}
+
+### 11. Cancel booking - expected 200, CANCELLED
+PATCH {{baseUrl}}/bookings/{{reference}}/cancel
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+
+### 12. Check restored seat availability
+GET {{baseUrl}}/flights/{{flightId}}?passengerCount=3
+
+### 13. Get cancelled bookings
+GET {{baseUrl}}/bookings?email={{email}}&status=CANCELLED
+
+### 14. Repeat cancellation - expected 200, CANCELLED
+PATCH {{baseUrl}}/bookings/{{reference}}/cancel
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}

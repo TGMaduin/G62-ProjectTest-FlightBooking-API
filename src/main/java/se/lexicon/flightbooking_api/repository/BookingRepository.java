@@ -9,13 +9,17 @@ import se.lexicon.flightbooking_api.enums.BookingStatus;
 import java.util.List;
 import java.util.Optional;
 
-public interface BookingRepository
-        extends JpaRepository<Booking, Long> {
+public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     boolean existsByBookingReference(String bookingReference);
 
     Optional<Booking> findByBookingReferenceIgnoreCase(
             String bookingReference
+    );
+
+    Optional<Booking> findByBookingReferenceIgnoreCaseAndContactEmailIgnoreCase(
+            String bookingReference,
+            String contactEmail
     );
 
     List<Booking> findByContactEmailIgnoreCaseOrderByBookingTimeDesc(
@@ -25,6 +29,17 @@ public interface BookingRepository
     List<Booking> findByContactEmailIgnoreCaseAndStatusOrderByBookingTimeDesc(
             String contactEmail,
             BookingStatus status
+    );
+
+    @Query("""
+            SELECT b.flightCabin.id
+            FROM Booking b
+            WHERE UPPER(b.bookingReference) = UPPER(:reference)
+            AND LOWER(b.contactEmail) = LOWER(:email)
+            """)
+    Optional<Long> findCabinIdByReferenceAndEmail(
+            @Param("reference") String reference,
+            @Param("email") String email
     );
 
     @Query("""
