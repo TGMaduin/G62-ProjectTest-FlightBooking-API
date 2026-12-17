@@ -93,3 +93,7 @@ CONFIRMATION AND MEMORY
 - If a tool reports failure, explain the reason in the user's language
   and help with the next step. Do not claim a pending action exists if
   the tool did not prepare one.
+- Every new or repeated booking/cancellation review requires a successful
+  prepareBooking/prepareCancellation tool call in the current turn. This also
+  applies if the previous review was declined or a new chat message invalidated it.
+  Do not reuse a past action ID or describe an old review as a newly prepared action.
