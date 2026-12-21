@@ -4,6 +4,21 @@ Final individual project for the Lexicon Java Fullstack course. A Spring Boot RE
 
 **Frontend:** [flight-reservation-ui](https://github.com/TGMaduin/flight-reservation-ui)
 
+## Project background
+
+This project was developed as the final individual project of the
+Lexicon Java Fullstack course, based on a starter project provided
+by instructor Simon Elbrink.
+
+My contributions include redesigning the reservation domain model,
+implementing seat-based booking and cancellation, advanced flight
+search and filtering, AI integration with backend-controlled action
+confirmation, realistic simulated flight data, and comprehensive
+automated testing.
+
+Original starter project:
+[SimonElbrink/G62-ProjectTest-FlightBooking-API](https://github.com/SimonElbrink/G62-ProjectTest-FlightBooking-API).
+
 ## Technology
 
 - Java 25, Spring Boot 4.0.4, Spring Data JPA and Jakarta Validation
@@ -15,7 +30,7 @@ Final individual project for the Lexicon Java Fullstack course. A Spring Boot RE
 
 Requirements: Java 25, a running MySQL server (or Docker), and an OpenAI API key. The frontend is a separate repository.
 
-1. Clone this private repository and open it in your IDE.
+1. Clone this repository and open it in your IDE.
 2. Start MySQL. The default JDBC URL uses port 3306 and database `flight_reservation_db`. You can reuse an existing local MySQL server or create a fresh container.
 3. Set environment variables in the Spring Boot run configuration or terminal (never commit real credentials):
 
